@@ -1,0 +1,46 @@
+# Universal Memphis-Agora starter
+
+Decision (2026-12-29): Agora is a reusable, initially empty commerce application for a business running Memphis on its own computer. DSMX is a reference use case, not the product specification. A merchant starts with Memphis + Agora + Agora Worker, no sample inventory, identities, external services, payment providers or business-specific workflows enabled. The examples below are acceptance scenarios, not preinstalled data or features that are already implemented.
+
+## Separation of responsibilities
+
+- **Memphis:** existing operator identity and verified DID, session and memory, policy, app registry, tool contract, scheduling and audit. Do not introduce a second identity system, transport, global agent or public ledger for customer records.
+- **Agora core:** private tenant/configuration, catalogue and variants, currency and quotation, order lifecycle and audit, inventory/capacity reservation abstraction, fulfillment intent, reconciliation and receipts. One authoritative record of each order. Data starts empty.
+- **Worker:** bounded, versioned domain jobs selected by an explicit installed business adapter; no assumed manufacturing step, no autonomous payment or production permission. The existing v1 `prepare_production` job is a synthetic reference fixture, not a required business process. Do not silently repurpose that existing contract; define and validate generic fulfillment semantics before using them.
+- **Extensions/templates:** narrowly scoped industry rules, fields, validations and adapters. Default is no extension. DSMX fitment lives behind the optional `dsmx-example` Rust feature, not in the default domain. A future onboarding template may suggest extension choices but must not populate a store with sample products or activate providers.
+
+## Cross-industry acceptance cases (future)
+
+| Example business | Common functions | Optional domain capability to validate |
+| --- | --- | --- |
+| Chess shop | Product, variant, price, order | Piece/set SKUs, stock reservation, shipment/collection |
+| Hotel | Offer, period-specific quote, booking/order | Dated availability, capacity held for nonoverlapping stay, cancellation/no-show |
+| Software shop | Offer, edition, quote, order | License/entitlement or digital delivery, term/renewal, operator-approved revoke |
+| Food shop | Catalogue, price, order | Unit/weight, lot/expiry, stock and safe handling, collection/delivery |
+| DSMX | Catalogue, variants, quote, order | Vehicle fitment, pattern revision, geometry evidence, custom manufacturing |
+
+Uniform lifecycle semantics must not assume these are interchangeable inventory units. Shared prices use integer minor currency units, quantity representations are explicit, quotes pin revisions, and each extension supplies its own availability and fulfillment constraints. Hotels need dates and capacity, food needs expiry and measures, software needs entitlement, and made-to-order goods need production rules. Do not implement all as one hard-coded SKU stock counter.
+
+## First implementation gate: empty starter (implemented)
+
+`memphis-agora init-empty /path/to/new.sqlite` initializes a new compatible local database with no records; an existing file is never reinitialized. `memphis-agora inspect-store /path/to/existing.sqlite` is read-only and refuses missing or unrelated files. These commands do not make a working production store. Installation packaging, configuration UI, and verified principal handoff remain open.
+
+```sh
+cargo test --locked --offline
+cargo test --locked --offline --all-features
+cargo build --locked --offline
+DB=$(mktemp -d)/store.sqlite
+memphis-agora init-empty "$DB"
+memphis-agora inspect-store "$DB"
+```
+
+Expected: all five counts are 0, `empty=true`, `live_ready=false`. Synthetic `prepare-demo` and `catalogue-demo` are explicit demonstrations, not part of initialization. Never run them on the new application database intended for real work. The managed-app catalogue demo uses only ephemeral in-memory data. The optional example can be tested using `--features dsmx-example`; no domain data are installed by the feature.
+
+## Release order
+
+1. Empty bootstrap and neutral core; keep existing fixture behavior and existing Memphis-managed app contract.
+2. Industry-neutral product/offer/variant model and explicit quantity/capacity semantics, with independent cases for each business above.
+3. Generic fulfillment intent and Worker handoff (stable versioned contract, no implicit provider); lifecycle and restart tests on each case. No live integrations.
+4. Clean-machine package and initial setup for Memphis + Agora + Worker: empty data, local-only until operator configures supported existing connectors. Actual verified DID handoff and explicit merchant membership; operator-controlled actions only.
+5. Independently validate read-only operations and approved workflows; add business templates only after cross-industry acceptance. DSMX-specific compatibility matrix remains useful as a reference, never a gate for unrelated stores.
+6. Production readiness requires real authorized environment, integration acceptance, recovery and release tests. No production deployment by default.

@@ -1,4 +1,5 @@
-use memphis_agora::fitment::*;
+#![cfg(feature = "dsmx-example")]
+use memphis_agora::extensions::dsmx_fitment::*;
 fn fixture() -> Record {
     let subject = Subject {
         vehicle: Vehicle {

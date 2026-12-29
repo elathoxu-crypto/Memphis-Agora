@@ -501,4 +501,5 @@ impl Store {
     }
 }
 
-pub mod fitment;
+pub mod extensions;
+pub mod starter;

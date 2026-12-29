@@ -10,6 +10,16 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         );
         return Ok(());
     }
+    if a.len() == 2 && matches!(a[0].as_str(), "init-empty" | "inspect-store") {
+        let path = std::path::Path::new(&a[1]);
+        let summary = if a[0] == "init-empty" {
+            memphis_agora::starter::initialize_empty(path)?
+        } else {
+            memphis_agora::starter::inspect(path)?
+        };
+        println!("{}", serde_json::to_string(&summary)?);
+        return Ok(());
+    }
     if a.as_slice() == ["catalogue-demo"] {
         // Fixed, invented catalogue only; no file, tenant argument or external service.
         let mut s = Store::in_memory()?;
@@ -23,7 +33,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     if a.len() < 2 {
-        return Err("usage: memphis-agora <prepare-demo|pending|accept-demo|status|collective-review> <db> [tenant] [order]".into());
+        return Err("usage: memphis-agora <init-empty|inspect-store|prepare-demo|pending|accept-demo|status|collective-review> <db> [tenant] [order]".into());
     }
     let mut s = Store::open(&a[1])?;
     match a[0].as_str() {
