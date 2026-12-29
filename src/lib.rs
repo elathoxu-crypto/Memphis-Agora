@@ -474,3 +474,5 @@ impl Store {
         })
     }
 }
+
+pub mod fitment;

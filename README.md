@@ -25,3 +25,5 @@ Expected final state `prepared`; review is a private evidence proposal requiring
 ## Migration plan
 
 The reference DSMX Platform OpenAPI lists 193 paths; Worker lists nine. This slice is functional, not API parity. Future work: map real catalogue and fitment, configurable quoting and inventory, operator-approved changes, fulfillment/aftercare, accounting and customer data with review, and adapters; validate each against the original contracts on synthetic fixtures. A private application may use the established versioned Memphis tool manifest and Model D/Collective review interface only when supported and independently validated. Preserve one source of truth for orders; no second reputation or trust implementation. Do not publish business records to public chains. Before any service or live provider integration require separate operator authorization, reviewed contracts and independent acceptance.
+
+The contract inventory and ordered acceptance gates are in [docs/REWRITE-MATRIX.md](docs/REWRITE-MATRIX.md). The new local fitment module separates evidence consistency from production approval and exposes only redacted check results, using invented fixtures.
