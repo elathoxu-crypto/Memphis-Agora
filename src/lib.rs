@@ -140,7 +140,7 @@ impl DemoActor {
 }
 
 const APP_ID: i64 = 0x4d41474f;
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 pub struct Store {
     conn: Connection,
 }
@@ -165,7 +165,7 @@ impl Store {
         if app_id == 0 && version == 0 && objects == 0 {
             tx.pragma_update(None, "application_id", APP_ID)?;
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
-        } else if app_id != APP_ID || version != SCHEMA_VERSION {
+        } else if app_id != APP_ID || !matches!(version, 1 | SCHEMA_VERSION) {
             // Avoid touching an existing Memphis/shop or other unrelated database.
             return Err(Error::Conflict("not a compatible Agora fixture database"));
         }
@@ -175,6 +175,10 @@ impl Store {
           CREATE TABLE IF NOT EXISTS orders (tenant TEXT, id TEXT, buyer_did TEXT NOT NULL, quote_id TEXT NOT NULL, total INTEGER NOT NULL, currency TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('quoted','demo_paid','prepared')), PRIMARY KEY(tenant,id), UNIQUE(tenant,quote_id), FOREIGN KEY(tenant,quote_id) REFERENCES quote(tenant,id));
           CREATE TABLE IF NOT EXISTS demo_payment (tenant TEXT, event TEXT, order_id TEXT NOT NULL, amount INTEGER NOT NULL, currency TEXT NOT NULL, PRIMARY KEY(tenant,event), UNIQUE(tenant,order_id), FOREIGN KEY(tenant,order_id) REFERENCES orders(tenant,id));
           CREATE TABLE IF NOT EXISTS job (tenant TEXT, id TEXT, order_id TEXT NOT NULL, prepared INTEGER NOT NULL DEFAULT 0 CHECK(prepared IN(0,1)), PRIMARY KEY(tenant,id), UNIQUE(tenant,order_id), FOREIGN KEY(tenant,order_id) REFERENCES orders(tenant,id));")?;
+        // V2 adds immutable neutral offer revisions alongside the legacy demo
+        // catalogue. No legacy data is copied, guessed, removed or activated.
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS offer_revision (merchant TEXT NOT NULL, offer_id TEXT NOT NULL, variant_id TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0), terms TEXT NOT NULL, PRIMARY KEY(merchant,offer_id,variant_id,revision));")?;
+        tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         tx.commit()?;
         Ok(Self { conn })
     }

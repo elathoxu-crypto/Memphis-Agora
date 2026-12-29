@@ -126,3 +126,110 @@ impl OfferTerms {
         })
     }
 }
+
+// Neutral catalogue lives in the same application database as the fixture.
+// This is an additive prototype schema; no real store migration or purchase.
+use crate::Store;
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+
+fn decode_terms(
+    raw: String,
+    merchant: &str,
+    offer: &str,
+    variant: &str,
+    revision: u32,
+) -> Result<OfferTerms> {
+    let terms: OfferTerms =
+        serde_json::from_str(&raw).map_err(|_| Error::Conflict("invalid stored offer"))?;
+    terms.validate()?;
+    if terms.merchant != merchant
+        || terms.offer_id != offer
+        || terms.variant_id != variant
+        || terms.revision != revision
+    {
+        return Err(Error::Conflict("stored offer identity mismatch"));
+    }
+    Ok(terms)
+}
+fn read_revision(
+    conn: &Connection,
+    merchant: &str,
+    offer: &str,
+    variant: &str,
+    revision: u32,
+) -> Result<Option<OfferTerms>> {
+    let row: Option<String> = conn.query_row("SELECT terms FROM offer_revision WHERE merchant=?1 AND offer_id=?2 AND variant_id=?3 AND revision=?4",params![merchant,offer,variant,revision],|r|r.get(0)).optional()?;
+    row.map(|raw| decode_terms(raw, merchant, offer, variant, revision))
+        .transpose()
+}
+fn latest_revision(
+    conn: &Connection,
+    merchant: &str,
+    offer: &str,
+    variant: &str,
+) -> Result<Option<OfferTerms>> {
+    let row: Option<(u32,String)> = conn.query_row("SELECT revision,terms FROM offer_revision WHERE merchant=?1 AND offer_id=?2 AND variant_id=?3 ORDER BY revision DESC LIMIT 1",params![merchant,offer,variant],|r|Ok((r.get(0)?,r.get(1)?))).optional()?;
+    row.map(|(rev, raw)| decode_terms(raw, merchant, offer, variant, rev))
+        .transpose()
+}
+impl Store {
+    /// Append immutable terms. Exact replays are accepted, conflicting reuse
+    /// or skipped revisions are refused. Merchant references are fixture IDs,
+    /// not verified permissions or authorization to expose a live catalogue.
+    pub fn record_offer_revision(&mut self, terms: &OfferTerms) -> Result<OfferTerms> {
+        terms.validate()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if let Some(old) = read_revision(
+            &tx,
+            &terms.merchant,
+            &terms.offer_id,
+            &terms.variant_id,
+            terms.revision,
+        )? {
+            if old != *terms {
+                return Err(Error::Conflict("offer revision already recorded"));
+            }
+            tx.commit()?;
+            return Ok(old);
+        }
+        let next = match latest_revision(&tx, &terms.merchant, &terms.offer_id, &terms.variant_id)?
+        {
+            Some(prior) => prior
+                .revision
+                .checked_add(1)
+                .ok_or(Error::Conflict("revision exhausted"))?,
+            None => 1,
+        };
+        if terms.revision != next {
+            return Err(Error::Conflict("expected next offer revision"));
+        }
+        let json = serde_json::to_string(terms).map_err(|_| Error::Invalid("offer encoding"))?;
+        tx.execute("INSERT INTO offer_revision(merchant,offer_id,variant_id,revision,terms) VALUES (?1,?2,?3,?4,?5)",params![terms.merchant,terms.offer_id,terms.variant_id,terms.revision,json])?;
+        tx.commit()?;
+        Ok(terms.clone())
+    }
+    pub fn offer_revision(
+        &self,
+        merchant: &str,
+        offer: &str,
+        variant: &str,
+        revision: u32,
+    ) -> Result<Option<OfferTerms>> {
+        ids(&[merchant, offer, variant])?;
+        if revision == 0 {
+            return Err(Error::Invalid("revision"));
+        }
+        read_revision(&self.conn, merchant, offer, variant, revision)
+    }
+    pub fn latest_offer(
+        &self,
+        merchant: &str,
+        offer: &str,
+        variant: &str,
+    ) -> Result<Option<OfferTerms>> {
+        ids(&[merchant, offer, variant])?;
+        latest_revision(&self.conn, merchant, offer, variant)
+    }
+}

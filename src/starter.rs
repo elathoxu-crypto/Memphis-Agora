@@ -9,6 +9,7 @@ use std::{fs::OpenOptions, path::Path};
 pub struct StarterSummary {
     pub schema_version: i64,
     pub catalogue_items: u64,
+    pub offer_revisions: u64,
     pub quotes: u64,
     pub orders: u64,
     pub synthetic_payments: u64,
@@ -38,17 +39,19 @@ pub fn inspect(path: &Path) -> Result<StarterSummary> {
     if app != APP_ID || version != SCHEMA_VERSION {
         return Err(Error::Conflict("not a compatible Agora store"));
     }
-    let (catalogue_items, quotes, orders, synthetic_payments, jobs): (u64,u64,u64,u64,u64) = db.query_row(
-        "SELECT (SELECT count(*) FROM catalog),(SELECT count(*) FROM quote),(SELECT count(*) FROM orders),(SELECT count(*) FROM demo_payment),(SELECT count(*) FROM job)", [],
-        |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)))?;
+    let (catalogue_items, quotes, orders, synthetic_payments, jobs, offer_revisions): (u64,u64,u64,u64,u64,u64) = db.query_row(
+        "SELECT (SELECT count(*) FROM catalog),(SELECT count(*) FROM quote),(SELECT count(*) FROM orders),(SELECT count(*) FROM demo_payment),(SELECT count(*) FROM job),(SELECT count(*) FROM offer_revision)", [],
+        |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?)))?;
     Ok(StarterSummary {
         schema_version: version,
         catalogue_items,
+        offer_revisions,
         quotes,
         orders,
         synthetic_payments,
         jobs,
-        empty: catalogue_items == 0
+        empty: offer_revisions == 0
+            && catalogue_items == 0
             && quotes == 0
             && orders == 0
             && synthetic_payments == 0

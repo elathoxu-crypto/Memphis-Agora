@@ -64,3 +64,30 @@ fn cli_starts_blank_not_a_demo_store() {
     assert_eq!(x["catalogue_items"], 0);
     assert_eq!(x["live_ready"], false);
 }
+
+#[test]
+fn fixture_v1_to_v2_preserves_existing_legacy_records() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("legacy.sqlite");
+    // Construct V1-compatible fixture using verified legacy schema, then
+    // remove only the empty neutral table and set the prior version.
+    {
+        let mut s = Store::open(&db).unwrap();
+        s.set_catalog("fixture", "legacy", 100, "PLN", 1).unwrap();
+    }
+    {
+        let c = rusqlite::Connection::open(&db).unwrap();
+        c.execute_batch("DROP TABLE offer_revision; PRAGMA user_version=1;")
+            .unwrap();
+    }
+    assert!(starter::inspect(&db).is_err());
+    {
+        let s = Store::open(&db).unwrap();
+        assert_eq!(s.catalogue("fixture").unwrap()[0].unit_minor, 100);
+    }
+    let x = starter::inspect(&db).unwrap();
+    assert_eq!(x.schema_version, 2);
+    assert_eq!(x.catalogue_items, 1);
+    assert_eq!(x.offer_revisions, 0);
+    assert!(!x.empty);
+}
