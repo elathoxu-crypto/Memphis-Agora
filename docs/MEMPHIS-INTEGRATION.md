@@ -29,3 +29,7 @@ The local stdin/stdout demo and synthetic Worker receipt are **test fixtures onl
 ## Managed-app contract found in the candidate
 
 The existing `src/modules/apps/manifest.ts`, `registry.ts`, `step-validator.ts`, CLI `src/infra/cli/commands/apps.ts`, and the `managed-apps.*` tests already provide a versioned managed application manifest, validation, describe/plan, and operator-controlled actions. The included `memphis/managed-app.manifest.json` uses that existing shape. Its sole action is a fixed read-only version check; no capability, credentials, listener or installation is enabled. Validate it using the existing validator; do not import/run/apply against the operator's current runtime. Full registered operations await the shared tool contract and authorization review.
+
+## Canonical identity fixtures from existing code
+
+`memphis/did-fixtures.json` was produced and round-trip checked by the existing candidate's `didMemphisFromPubkey` and `pubkeyFromDidMemphis` functions on two published RFC 8032 Ed25519 test public keys. No seed, operator vault, key generation, signing, network or identity enrollment was used. The Rust fixture consumes the exact resulting DIDs and verifies two users of one merchant remain distinguishable. These are public test vectors, never real identities or authorization. Actual authentication remains owned by Memphis.

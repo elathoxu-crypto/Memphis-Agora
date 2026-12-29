@@ -4,7 +4,7 @@ Standalone Rust domain demonstrator. This is a new implementation informed by th
 
 ## Demonstrated slice
 
-Tenant-separated fixture catalogue and distinct synthetic Memphis DID references → pinned integer-minor-unit quote → one order per quote → simulated payment → atomically recorded local preparation job → independent worker receipt → persisted prepared status. Replay of the same payment/receipt does not add another job. All test data are invented, including DID fixture labels (not real key identities). Actor and merchant are separate, and the fixture tests two actors in the same merchant. The embedded SQLite schema is for this prototype; an application/schema marker rejects unrelated existing databases. It is not a migration of DSMX data. The separate Memphis-Agora-Worker only produces a deterministic synthetic receipt.
+Tenant-separated fixture catalogue and distinct synthetic Memphis DID references → pinned integer-minor-unit quote → one order per quote → simulated payment → atomically recorded local preparation job → independent worker receipt → persisted prepared status. Replay of the same payment/receipt does not add another job. All test data are invented, including DID fixture references from public RFC 8032 test keys through the existing Memphis codec (not real users). Actor and merchant are separate, and the fixture tests two actors in the same merchant. The embedded SQLite schema is for this prototype; an application/schema marker rejects unrelated existing databases. It is not a migration of DSMX data. The separate Memphis-Agora-Worker only produces a deterministic synthetic receipt.
 
 ```
 cargo test --locked --offline

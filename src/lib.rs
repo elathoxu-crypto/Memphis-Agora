@@ -126,8 +126,8 @@ pub enum DemoActor {
 impl DemoActor {
     pub fn did_ref(self) -> &'static str {
         match self {
-            Self::Alice => "did:memphis:zFixtureAlice",
-            Self::Bob => "did:memphis:zFixtureBob",
+            Self::Alice => "did:memphis:z6MktwupdmLXVVqTzCw4i46r4uGyosGXRnR3XjN4Zq7oMMsw",
+            Self::Bob => "did:memphis:z6MkiaMbhXHNA4eJVCCj8dbzKzTgYDKf6crKgHVHid1F1WCT",
         }
     }
 }

@@ -173,3 +173,13 @@ fn unrelated_database_is_not_initialized() {
     assert!(Store::open(&path).is_err());
     assert_eq!(before, std::fs::read(&path).unwrap());
 }
+
+#[test]
+fn existing_memphis_codec_fixture_matches_store_references() {
+    let fixtures: serde_json::Value =
+        serde_json::from_str(include_str!("../memphis/did-fixtures.json")).unwrap();
+    let rows = fixtures["fixtures"].as_array().unwrap();
+    assert_eq!(rows[0]["did"].as_str().unwrap(), DemoActor::Alice.did_ref());
+    assert_eq!(rows[1]["did"].as_str().unwrap(), DemoActor::Bob.did_ref());
+    assert_ne!(DemoActor::Alice.did_ref(), DemoActor::Bob.did_ref());
+}
