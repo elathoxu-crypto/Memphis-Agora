@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "memphis-agora",
+  "name": "Memphis Agora - Commerce Prototype",
+  "description": "Independent synthetic Rust commerce application; no live shop access.",
+  "platforms": ["linux"],
+  "runtime": {
+    "commands": [{ "name": "memphis-agora", "required": true, "detail": "Operator-installed executable from the reviewed private application" }],
+    "systemdUserService": false
+  },
+  "actions": {
+    "doctor": {
+      "summary": "Read installed prototype version only (no data, network, or transaction).",
+      "steps": ["memphis-agora --version"]
+    }
+  },
+  "notes": [
+    "Uses existing Memphis managed-app manifest schema v1; schema-only prototype, not installed or registered.",
+    "No vault, browser, network service, public chain, or production storefront permissions are requested.",
+    "Actor identity and future application operations must reuse the existing verified Memphis DID and shared tool contract; the local demo is not a new connection."
+  ]
+}
