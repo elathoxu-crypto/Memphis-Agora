@@ -140,7 +140,7 @@ impl DemoActor {
 }
 
 const APP_ID: i64 = 0x4d41474f;
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 pub struct Store {
     conn: Connection,
 }
@@ -165,7 +165,7 @@ impl Store {
         if app_id == 0 && version == 0 && objects == 0 {
             tx.pragma_update(None, "application_id", APP_ID)?;
             tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
-        } else if app_id != APP_ID || !matches!(version, 1 | SCHEMA_VERSION) {
+        } else if app_id != APP_ID || !matches!(version, 1 | 2 | SCHEMA_VERSION) {
             // Avoid touching an existing Memphis/shop or other unrelated database.
             return Err(Error::Conflict("not a compatible Agora fixture database"));
         }
@@ -178,6 +178,9 @@ impl Store {
         // V2 adds immutable neutral offer revisions alongside the legacy demo
         // catalogue. No legacy data is copied, guessed, removed or activated.
         tx.execute_batch("CREATE TABLE IF NOT EXISTS offer_revision (merchant TEXT NOT NULL, offer_id TEXT NOT NULL, variant_id TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0), terms TEXT NOT NULL, PRIMARY KEY(merchant,offer_id,variant_id,revision));")?;
+        // V3 only extends the same quote ledger with an immutable neutral
+        // offer reference. Legacy rows remain legacy, never inferred/mapped.
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS quote_neutral_ref (tenant TEXT NOT NULL, quote_id TEXT NOT NULL, offer_id TEXT NOT NULL, variant_id TEXT NOT NULL, revision INTEGER NOT NULL, PRIMARY KEY(tenant,quote_id), FOREIGN KEY(tenant,quote_id) REFERENCES quote(tenant,id), FOREIGN KEY(tenant,offer_id,variant_id,revision) REFERENCES offer_revision(merchant,offer_id,variant_id,revision));")?;
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         tx.commit()?;
         Ok(Self { conn })
@@ -239,6 +242,11 @@ impl Store {
         Ok(rows)
     }
     fn get_quote_at(conn: &Connection, tenant: &str, q: &str) -> Result<Option<Quote>> {
+        if crate::neutral_orders::is_neutral_quote(conn, tenant, q)? {
+            return Err(Error::Conflict(
+                "neutral quote requires neutral fixture API",
+            ));
+        }
         Ok(conn.query_row("SELECT sku,quantity,unit,total,currency,revision,buyer_did FROM quote WHERE tenant=?1 AND id=?2",params![tenant,q],|r|Ok(Quote{tenant:tenant.to_owned(),id:q.to_owned(),sku:r.get(0)?,quantity:r.get(1)?,unit_minor:r.get(2)?,total_minor:r.get(3)?,currency:r.get(4)?,catalog_revision:r.get(5)?,buyer_did:r.get(6)?})).optional()?)
     }
     pub fn quote(
@@ -334,6 +342,11 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if crate::neutral_orders::is_neutral_quote(&tx, tenant, q)? {
+            return Err(Error::Conflict(
+                "neutral quote requires neutral fixture API",
+            ));
+        }
         if let Some(old) = Self::order_at(&tx, tenant, o)? {
             if old.quote_id != q || old.buyer_did != actor.did_ref() {
                 return Err(Error::Conflict("order id reused"));
@@ -398,6 +411,10 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let order = Self::order_at(&tx, tenant, o)?.ok_or(Error::Missing("order"))?;
+        if crate::neutral_orders::is_neutral_quote(&tx, tenant, &order.quote_id)? {
+            return Err(Error::Conflict("neutral fixture has no settlement path"));
+        }
         let old: Option<(String, i64, String)> = tx
             .query_row(
                 "SELECT order_id,amount,currency FROM demo_payment WHERE tenant=?1 AND event=?2",
@@ -413,7 +430,6 @@ impl Store {
             tx.commit()?;
             return Ok(job);
         }
-        let order = Self::order_at(&tx, tenant, o)?.ok_or(Error::Missing("order"))?;
         if order.total_minor != amount || order.currency != ccy {
             return Err(Error::Conflict("payment amount or currency"));
         }
@@ -511,3 +527,5 @@ pub mod starter;
 pub mod offers;
 
 pub mod fulfillment_v2;
+
+pub mod neutral_orders;

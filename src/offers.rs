@@ -151,7 +151,7 @@ fn decode_terms(
     }
     Ok(terms)
 }
-fn read_revision(
+pub(crate) fn read_revision(
     conn: &Connection,
     merchant: &str,
     offer: &str,

@@ -1,5 +1,5 @@
 //! Emit one invented neutral job for cross-binary testing, never a dispatch.
-use memphis_agora::{Store, offers::*};
+use memphis_agora::{DemoActor, Store, offers::*};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let case = std::env::args()
         .nth(1)
@@ -61,7 +61,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fulfillment: f,
     };
     let stored = store.record_offer_revision(&x)?;
-    let job = fulfillment_fixture(&stored, "fixture-job", "fixture-order", q)?;
+    store.record_neutral_quote(
+        &stored.merchant,
+        DemoActor::Alice,
+        "fixture-quote",
+        &stored.offer_id,
+        &stored.variant_id,
+        stored.revision,
+        q,
+        stored.unit,
+    )?;
+    let draft = store.create_neutral_draft(
+        &stored.merchant,
+        DemoActor::Alice,
+        "fixture-order",
+        "fixture-quote",
+    )?;
+    if draft.order.state != "quoted" {
+        return Err("unexpected fixture draft state".into());
+    }
+    let job = store.neutral_job_fixture(
+        &stored.merchant,
+        DemoActor::Alice,
+        "fixture-order",
+        "fixture-job",
+    )?;
     println!("{}", serde_json::to_string(&job)?);
     Ok(())
 }

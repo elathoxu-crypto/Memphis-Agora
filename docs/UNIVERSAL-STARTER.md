@@ -58,3 +58,7 @@ The prototype now appends immutable typed offer revisions in the same SQLite app
 ## Neutral Worker fixture v2
 
 See [contracts/worker-v2.md](contracts/worker-v2.md). Five independent synthetic offer → Worker validation cases have passed across the two real local binaries. V1 remains supported. No second order ledger or live fulfillment.
+
+## Neutral draft order (schema v3)
+
+The same `quote` and `orders` ledger is used for neutral draft orders. An additive `quote_neutral_ref` binds the quote to an immutable offer revision via relational references; it is not a second order ledger. The draft stays `quoted` and does not reserve anything, charge money, enqueue a job or mark a result. The old demonstration payment API explicitly refuses neutral drafts. V1/V2 fixture migrations preserve legacy orders and do not infer missing semantics. Tests cover persistent draft/revision pinning, actor and tenant fixture separation, idempotency, legacy collision, and compatibility. The Worker validation fixture can be derived from an existing draft but is not a fulfillment receipt; production remains out of scope.

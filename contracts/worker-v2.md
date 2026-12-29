@@ -12,4 +12,4 @@ cargo build --locked --offline --example neutral_worker_fixture
 target/debug/examples/neutral_worker_fixture chess | memphis-agora-worker
 ```
 
-Other invented cases: hotel, software, food, custom. Cross-binary acceptance: all five produced a receipt equal to the exact input and identical on replay. The Agora example stores the offer in its existing in-memory store, derives job terms from its exact revision, and does not create an order. Actual durable neutral order state, authorization, stock/capacity reservation and receipt application remain subsequent gates. No second order ledger is introduced.
+Other invented cases: hotel, software, food, custom. Cross-binary acceptance: all five produced a receipt equal to the exact input and identical on replay. The Agora example stores the offer in its existing in-memory store, records a neutral quote and draft in the existing quote/orders ledger, and derives the fixture job from that exact revision. It does not enqueue a job or record Worker completion. Authorization, real stock/capacity reservation, settlement and receipt application remain subsequent gates. No second order ledger is introduced.
