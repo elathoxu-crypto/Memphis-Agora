@@ -53,6 +53,13 @@ fn ids(values: &[&str]) -> Result<()> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CatalogueItem {
+    pub sku: String,
+    pub unit_minor: i64,
+    pub currency: String,
+    pub revision: u32,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Quote {
     pub tenant: String,
     pub buyer_did: String,
@@ -207,6 +214,25 @@ impl Store {
         tx.execute("INSERT INTO catalog VALUES (?1,?2,?3,?4,?5) ON CONFLICT(tenant,sku) DO UPDATE SET price=excluded.price,currency=excluded.currency,revision=excluded.revision",params![tenant,sku,price,ccy,revision])?;
         tx.commit()?;
         Ok(())
+    }
+    /// Read-only, deterministic tenant-local projection for the fixture application.
+    pub fn catalogue(&self, tenant: &str) -> Result<Vec<CatalogueItem>> {
+        id(tenant)?;
+        let mut stmt = self.conn.prepare("SELECT sku,price,currency,revision FROM catalog WHERE tenant=?1 ORDER BY sku LIMIT 101")?;
+        let rows = stmt
+            .query_map([tenant], |r| {
+                Ok(CatalogueItem {
+                    sku: r.get(0)?,
+                    unit_minor: r.get(1)?,
+                    currency: r.get(2)?,
+                    revision: r.get(3)?,
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        if rows.len() > 100 {
+            return Err(Error::Conflict("fixture catalogue limit"));
+        }
+        Ok(rows)
     }
     fn get_quote_at(conn: &Connection, tenant: &str, q: &str) -> Result<Option<Quote>> {
         Ok(conn.query_row("SELECT sku,quantity,unit,total,currency,revision,buyer_did FROM quote WHERE tenant=?1 AND id=?2",params![tenant,q],|r|Ok(Quote{tenant:tenant.to_owned(),id:q.to_owned(),sku:r.get(0)?,quantity:r.get(1)?,unit_minor:r.get(2)?,total_minor:r.get(3)?,currency:r.get(4)?,catalog_revision:r.get(5)?,buyer_did:r.get(6)?})).optional()?)

@@ -10,6 +10,18 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         );
         return Ok(());
     }
+    if a.as_slice() == ["catalogue-demo"] {
+        // Fixed, invented catalogue only; no file, tenant argument or external service.
+        let mut s = Store::in_memory()?;
+        s.set_catalog("demo-a", "cover-a", 12000, "PLN", 1)?;
+        s.set_catalog("demo-a", "cover-b", 15000, "PLN", 2)?;
+        s.set_catalog("demo-b", "other-merchant", 24000, "EUR", 1)?;
+        println!(
+            "{}",
+            serde_json::json!({"synthetic":true,"catalogue":s.catalogue("demo-a")?})
+        );
+        return Ok(());
+    }
     if a.len() < 2 {
         return Err("usage: memphis-agora <prepare-demo|pending|accept-demo|status|collective-review> <db> [tenant] [order]".into());
     }

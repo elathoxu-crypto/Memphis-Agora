@@ -183,3 +183,43 @@ fn existing_memphis_codec_fixture_matches_store_references() {
     assert_eq!(rows[1]["did"].as_str().unwrap(), DemoActor::Bob.did_ref());
     assert_ne!(DemoActor::Alice.did_ref(), DemoActor::Bob.did_ref());
 }
+
+#[test]
+fn catalogue_read_is_tenant_local_ordered_and_revisioned() {
+    let mut s = Store::in_memory().unwrap();
+    s.set_catalog("a", "B", 200, "PLN", 1).unwrap();
+    s.set_catalog("a", "A", 300, "PLN", 1).unwrap();
+    s.set_catalog("b", "B", 900, "EUR", 1).unwrap();
+    s.set_catalog("a", "A", 400, "PLN", 2).unwrap();
+    let rows = s.catalogue("a").unwrap();
+    assert_eq!(
+        rows.iter()
+            .map(|x| (x.sku.as_str(), x.unit_minor, x.revision))
+            .collect::<Vec<_>>(),
+        vec![("A", 400, 2), ("B", 200, 1)]
+    );
+    assert_eq!(s.catalogue("b").unwrap()[0].unit_minor, 900);
+    assert!(s.catalogue("other").unwrap().is_empty());
+}
+#[test]
+fn catalogue_refuses_unbounded_fixture_instead_of_truncating() {
+    let mut s = Store::in_memory().unwrap();
+    for i in 0..101 {
+        s.set_catalog("a", &format!("sku-{i:03}"), 100, "PLN", 1)
+            .unwrap();
+    }
+    assert!(s.catalogue("a").is_err());
+}
+#[test]
+fn catalogue_demo_binary_returns_only_fixed_fixture() {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_memphis-agora"))
+        .arg("catalogue-demo")
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let x: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(x["synthetic"], true);
+    assert_eq!(x["catalogue"].as_array().unwrap().len(), 2);
+    assert_eq!(x["catalogue"][1]["revision"], 2);
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("other-merchant"));
+}
