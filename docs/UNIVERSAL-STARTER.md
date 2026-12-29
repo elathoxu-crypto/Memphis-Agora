@@ -44,3 +44,5 @@ Expected: all five counts are 0, `empty=true`, `live_ready=false`. Synthetic `pr
 4. Clean-machine package and initial setup for Memphis + Agora + Worker: empty data, local-only until operator configures supported existing connectors. Actual verified DID handoff and explicit merchant membership; operator-controlled actions only.
 5. Independently validate read-only operations and approved workflows; add business templates only after cross-industry acceptance. DSMX-specific compatibility matrix remains useful as a reference, never a gate for unrelated stores.
 6. Production readiness requires real authorized environment, integration acceptance, recovery and release tests. No production deployment by default.
+
+The public/private Agora network and merchant/application boundary, including the actual Matrix source evidence and remaining gaps, are recorded in [AGORA-BOUNDARY.md](AGORA-BOUNDARY.md). A merchant starter does not implement its own room connection.

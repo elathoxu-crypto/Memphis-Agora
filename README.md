@@ -33,3 +33,5 @@ DSMX is one optional vertical reference. The reference DSMX Platform OpenAPI lis
 The contract inventory and ordered acceptance gates are in [docs/REWRITE-MATRIX.md](docs/REWRITE-MATRIX.md). The optional `dsmx-example` feature contains the local fitment module; it separates evidence consistency from production approval and exposes only redacted check results, using invented fixtures.
 
 The existing Memphis managed-app planner and execution functions were exercised against both fixed `doctor` and `catalogue-demo` actions in a disposable isolated directory with no provider credentials. Both exited 0; the catalogue output contains invented data only. This is native managed-app execution evidence, not live registration, verified actor forwarding, or production access.
+
+Architecture decision: [Memphis Agora spaces vs. separate merchant applications](docs/AGORA-BOUNDARY.md). The core owns generic room communication when supported; the merchant app does not open a second connection. Matrix is a candidate, not a working integration yet.
