@@ -1,0 +1,142 @@
+use memphis_agora::offers::*;
+fn offer(kind: Availability, unit: Unit, action: Fulfillment, rate: i64, basis: u32) -> OfferTerms {
+    OfferTerms {
+        merchant: "fixture-shop".into(),
+        offer_id: "fixture-offer".into(),
+        variant_id: "standard".into(),
+        revision: 1,
+        unit,
+        basis_units: basis,
+        price_minor: rate,
+        currency: "PLN".into(),
+        availability: kind,
+        fulfillment: action,
+    }
+}
+#[test]
+fn chess_goods_are_counted() {
+    let x = offer(
+        Availability::Stock,
+        Unit::Item,
+        Fulfillment::Shipment,
+        12500,
+        1,
+    );
+    let q = x.preview(2, Unit::Item).unwrap();
+    assert_eq!(q.total_minor, 25000);
+    assert!(q.preview_only);
+}
+#[test]
+fn hotel_rate_is_nights_not_inventory() {
+    let x = offer(
+        Availability::ScheduledCapacity,
+        Unit::Night,
+        Fulfillment::Reservation,
+        32000,
+        1,
+    );
+    assert_eq!(x.preview(3, Unit::Night).unwrap().total_minor, 96000);
+    assert!(x.preview(3, Unit::Item).is_err());
+}
+#[test]
+fn software_entitlement_seats_are_distinct() {
+    let x = offer(
+        Availability::Entitlement,
+        Unit::Seat,
+        Fulfillment::DigitalDelivery,
+        5000,
+        1,
+    );
+    assert_eq!(x.preview(4, Unit::Seat).unwrap().total_minor, 20000);
+    assert!(x.preview(4, Unit::Night).is_err());
+}
+#[test]
+fn food_price_per_kg_can_quote_exact_grams() {
+    let x = offer(
+        Availability::Stock,
+        Unit::Gram,
+        Fulfillment::Pickup,
+        1200,
+        1000,
+    );
+    assert_eq!(x.preview(250, Unit::Gram).unwrap().total_minor, 300);
+    assert!(x.preview(1, Unit::Gram).is_err());
+}
+#[test]
+fn made_to_order_is_optional_not_default() {
+    let x = offer(
+        Availability::MadeToOrder,
+        Unit::Item,
+        Fulfillment::CustomPreparation,
+        69900,
+        1,
+    );
+    assert_eq!(x.preview(1, Unit::Item).unwrap().total_minor, 69900);
+}
+#[test]
+fn rejects_mismatched_fulfillment_and_units() {
+    let x = offer(
+        Availability::ScheduledCapacity,
+        Unit::Item,
+        Fulfillment::Shipment,
+        100,
+        1,
+    );
+    assert!(x.validate().is_err());
+    let x = offer(
+        Availability::Stock,
+        Unit::Seat,
+        Fulfillment::DigitalDelivery,
+        100,
+        1,
+    );
+    assert!(x.validate().is_err());
+}
+#[test]
+fn quote_pins_offer_revision_and_variant() {
+    let mut x = offer(Availability::Stock, Unit::Item, Fulfillment::Pickup, 100, 1);
+    let q = x.preview(1, Unit::Item).unwrap();
+    x.revision = 2;
+    x.variant_id = "new".into();
+    x.price_minor = 200;
+    assert_eq!(
+        (q.revision, q.variant_id.as_str(), q.total_minor),
+        (1, "standard", 100)
+    );
+    assert_eq!(x.preview(1, Unit::Item).unwrap().total_minor, 200);
+}
+#[test]
+fn invalid_amount_revision_or_fraction_fails() {
+    let mut x = offer(
+        Availability::Stock,
+        Unit::Item,
+        Fulfillment::Pickup,
+        i64::MAX,
+        1,
+    );
+    assert!(x.preview(2, Unit::Item).is_err());
+    assert!(x.preview(0, Unit::Item).is_err());
+    x.revision = 0;
+    assert!(x.validate().is_err());
+    x.revision = 1;
+    x.basis_units = 0;
+    assert!(x.validate().is_err());
+}
+#[test]
+fn wire_terms_are_strict_and_roundtrip() {
+    let x = offer(
+        Availability::Stock,
+        Unit::Item,
+        Fulfillment::Shipment,
+        100,
+        1,
+    );
+    let value = serde_json::to_value(&x).unwrap();
+    assert_eq!(
+        serde_json::from_value::<OfferTerms>(value.clone()).unwrap(),
+        x
+    );
+    let mut extra = value;
+    extra["private_chain"] = "not-a-domain-field".into();
+    assert!(serde_json::from_value::<OfferTerms>(extra).is_err());
+}

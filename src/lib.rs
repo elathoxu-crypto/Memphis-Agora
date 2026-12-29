@@ -503,3 +503,5 @@ impl Store {
 
 pub mod extensions;
 pub mod starter;
+
+pub mod offers;

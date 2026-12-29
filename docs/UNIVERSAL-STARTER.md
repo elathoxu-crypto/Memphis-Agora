@@ -46,3 +46,7 @@ Expected: all five counts are 0, `empty=true`, `live_ready=false`. Synthetic `pr
 6. Production readiness requires real authorized environment, integration acceptance, recovery and release tests. No production deployment by default.
 
 The public/private Agora network and merchant/application boundary, including the actual Matrix source evidence and remaining gaps, are recorded in [AGORA-BOUNDARY.md](AGORA-BOUNDARY.md). A merchant starter does not implement its own room connection.
+
+## Neutral offer preview (first refactor step)
+
+The `offers` module now describes a fixed revision/variant, measure, price basis, integer minor-unit price, availability semantic and fulfillment intent. The pure preview refuses incompatible units and fulfillment types, overflow and fractional minor amounts lacking an explicit rounding policy. Nine tests cover chess goods, hotel nights, software seats, weighted food, custom production, mismatched semantics, revision pinning, invalid inputs and strict data conversion. This is a pricing preview only: no dates, real stock, reservations, license issuance, payment or dispatch. The existing synthetic domain is retained until a deliberate schema and Worker compatibility migration; no duplicate live order store is introduced. The broader public vision is [Memphis + Agora ecosystem](https://github.com/elathoxu-crypto/memphis-fork/blob/docs/agora-ecosystem-vision-20261229/docs/plans/MEMPHIS-AGORA-ECOSYSTEM-VISION-2026-12-29.md).
