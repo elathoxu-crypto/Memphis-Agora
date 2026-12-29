@@ -7,7 +7,7 @@ fn new_starter_is_empty_and_reopens_without_seed() {
     assert!(x.empty && !x.live_ready);
     assert_eq!(
         (x.schema_version, x.offer_revisions, x.fixture_night_holds),
-        (4, 0, 0)
+        (5, 0, 0)
     );
     assert_eq!(starter::inspect(&db).unwrap(), x);
     assert_eq!(
@@ -67,11 +67,14 @@ fn cli_starts_blank_not_a_demo_store() {
     assert_eq!(x["empty"], true);
     assert_eq!(x["catalogue_items"], 0);
     assert_eq!(x["fixture_night_holds"], 0);
+    assert_eq!(x["active_fixture_night_holds"], 0);
+    assert_eq!(x["expired_fixture_night_holds"], 0);
+    assert_eq!(x["released_fixture_night_holds"], 0);
     assert_eq!(x["live_ready"], false);
 }
 
 #[test]
-fn fixture_v1_to_v4_preserves_existing_legacy_records() {
+fn fixture_v1_to_v5_preserves_existing_legacy_records() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("legacy.sqlite");
     // Construct V1-compatible fixture using verified legacy schema, then
@@ -94,7 +97,7 @@ fn fixture_v1_to_v4_preserves_existing_legacy_records() {
         assert_eq!(s.catalogue("fixture").unwrap()[0].unit_minor, 100);
     }
     let x = starter::inspect(&db).unwrap();
-    assert_eq!(x.schema_version, 4);
+    assert_eq!(x.schema_version, 5);
     assert_eq!(x.fixture_night_holds, 0);
     assert_eq!(x.catalogue_items, 1);
     assert_eq!(x.offer_revisions, 0);

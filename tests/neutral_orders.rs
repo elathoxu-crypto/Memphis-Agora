@@ -205,5 +205,5 @@ fn v2_fixture_upgrade_preserves_orders_without_guessing_neutral_refs() {
     assert!(s.neutral_draft("a", DemoActor::Alice, "O").is_err());
     assert!(s.latest_offer("a", "food", "standard").unwrap().is_some());
     assert!(s.simulate_payment("a", "O", "PAY", 100, "PLN").is_ok());
-    assert_eq!(starter::inspect(&path).unwrap().schema_version, 4);
+    assert_eq!(starter::inspect(&path).unwrap().schema_version, 5);
 }

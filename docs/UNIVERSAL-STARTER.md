@@ -34,7 +34,7 @@ memphis-agora init-empty "$DB"
 memphis-agora inspect-store "$DB"
 ```
 
-A new store reports seven zero counts, including `fixture_night_holds`, with `empty=true` and `live_ready=false`. Synthetic `prepare-demo` and `catalogue-demo` are explicit demonstrations, not part of initialization. Never run them on the new application database intended for real work. The managed-app catalogue demo uses only ephemeral in-memory data. The optional example can be tested using `--features dsmx-example`; no domain data are installed by the feature.
+A new store reports zero for every count, including `fixture_night_holds`, with `empty=true` and `live_ready=false`. Synthetic `prepare-demo` and `catalogue-demo` are explicit demonstrations, not part of initialization. Never run them on the new application database intended for real work. The managed-app catalogue demo uses only ephemeral in-memory data. The optional example can be tested using `--features dsmx-example`; no domain data are installed by the feature.
 
 ## Release order
 
@@ -77,4 +77,15 @@ The [availability module](../src/availability.rs) models one synthetic resource 
 
 The write transaction begins with `BEGIN IMMEDIATE` before checking the draft, replay key and overlapping dates. A checkout and another arrival may share a date. An exact retry returns the prior result, while changing dates or reusing the hold ID or draft for another stay fails. `Store::fixture_night_hold` reads the result after reopening. The pure preview still uses only the snapshot supplied by its caller.
 
-Holds are local test data with no expiry or cancellation in this prototype. The draft stays `quoted`. No customer booking, payment, job or Worker action occurs. Run `cargo test --locked --offline --all-features --test night_holds` for the two-connection race, replay, migration and rollback checks.
+## Releasing and expiring synthetic holds (schema v5)
+
+`Store::open` adds creation, expiry and end times to the existing hold row. Migrated v4 holds keep their dates and have unknown creation times. They remain active until explicitly released, as do new holds created through `hold_fixture_nights`.
+
+- Stay dates identify calendar nights from arrival up to, but excluding, departure.
+- `Store::hold_fixture_nights_until` takes an additional absolute deadline in Unix seconds. A new deadline must be in the future. At or after that instant the room is available again, even if the database was closed. There is no default duration or cleanup job.
+- `Store::release_fixture_night_hold` takes the merchant, demo actor and hold ID. Release before the deadline records `released` at the release time. At the deadline or later, expiry wins and records `expired` at the original deadline.
+- Quote validity has no time limit in this prototype. Neither transition changes the pinned price or the `quoted` draft. No customer booking, payment, job or Worker action occurs.
+
+Both terminal states are final. Repeating a release or replaying the exact original request returns the current state. Changing the deadline conflicts. A fresh attempt requires a new hold ID and draft. A successor records any overlapping expiries for that resource in the same transaction that claims the nights.
+
+Read-only `inspect-store` counts all holds, including history, and reports active, released and expired counts as of the inspection time. Reads account for elapsed deadlines without writing. Run `cargo test --locked --offline --all-features --test night_holds` for restart, replay, migration, concurrency, rollback and CLI checks on synthetic databases.

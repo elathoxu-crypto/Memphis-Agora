@@ -8,6 +8,9 @@ use memphis_agora::{
 use rusqlite::Connection;
 use std::{sync::Barrier, thread};
 
+#[path = "night_holds/lifecycle.rs"]
+mod lifecycle;
+
 fn room() -> OfferTerms {
     OfferTerms {
         merchant: "inn".into(),
@@ -279,7 +282,7 @@ fn v3_upgrade_preserves_pinned_draft_and_never_guesses_occupancy() {
             .unwrap();
         original
     };
-    // Reconstruct v3 by removing only the two additive v4 objects.
+    // Dropping the hold table also removes its v5 timing columns and index.
     Connection::open(&path)
         .unwrap()
         .execute_batch(
@@ -294,7 +297,7 @@ fn v3_upgrade_preserves_pinned_draft_and_never_guesses_occupancy() {
     let summary = starter::inspect(&path).unwrap();
     assert_eq!(
         (summary.schema_version, summary.fixture_night_holds),
-        (4, 0)
+        (5, 0)
     );
     assert_eq!(
         (summary.offer_revisions, summary.quotes, summary.orders),

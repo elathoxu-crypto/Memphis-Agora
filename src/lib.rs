@@ -140,9 +140,10 @@ impl DemoActor {
 }
 
 const APP_ID: i64 = 0x4d41474f;
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 pub struct Store {
     conn: Connection,
+    hold_clock: Box<dyn Fn() -> std::time::SystemTime + Send>,
 }
 impl Store {
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
@@ -164,7 +165,7 @@ impl Store {
         )?;
         if app_id == 0 && version == 0 && objects == 0 {
             tx.pragma_update(None, "application_id", APP_ID)?;
-        } else if app_id != APP_ID || !matches!(version, 1 | 2 | 3 | SCHEMA_VERSION) {
+        } else if app_id != APP_ID || !(1..=SCHEMA_VERSION).contains(&version) {
             // Avoid touching an existing Memphis/shop or other unrelated database.
             return Err(Error::Conflict("not a compatible Agora fixture database"));
         }
@@ -191,9 +192,15 @@ impl Store {
         )? {
             return Err(Error::Conflict("missing fixture night holds"));
         }
+        if version < 5 {
+            tx.execute_batch(night_holds::LIFECYCLE_SCHEMA)?;
+        }
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         tx.commit()?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            hold_clock: Box::new(std::time::SystemTime::now),
+        })
     }
     /// Adds or updates a SKU explicitly in a synthetic tenant. Each version is monotonic.
     pub fn set_catalog(
