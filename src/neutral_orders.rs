@@ -168,8 +168,23 @@ impl Store {
         })
     }
     pub fn neutral_draft(&self, tenant: &str, actor: DemoActor, o: &str) -> Result<NeutralDraft> {
-        let order = self.order_for_demo_actor(tenant, actor, o)?;
-        let quote = self.neutral_quote(tenant, actor, &order.quote_id)?;
+        Self::neutral_draft_at(&self.conn, tenant, actor, o)
+    }
+    /// Also used inside the transaction that checks and holds capacity.
+    pub(crate) fn neutral_draft_at(
+        conn: &Connection,
+        tenant: &str,
+        actor: DemoActor,
+        o: &str,
+    ) -> Result<NeutralDraft> {
+        ids(&[tenant, o])?;
+        let order = Self::order_at(conn, tenant, o)?
+            .filter(|order| order.buyer_did == actor.did_ref())
+            .ok_or(Error::Missing("order"))?;
+        ids(&[&order.quote_id])?;
+        let quote = read_quote(conn, tenant, &order.quote_id)?
+            .filter(|quote| quote.buyer_did == actor.did_ref())
+            .ok_or(Error::Missing("quote"))?;
         if order.total_minor != quote.preview.total_minor
             || order.currency != quote.preview.currency
             || order.state != "quoted"

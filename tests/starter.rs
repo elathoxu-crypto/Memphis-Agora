@@ -5,6 +5,10 @@ fn new_starter_is_empty_and_reopens_without_seed() {
     let db = dir.path().join("starter.sqlite");
     let x = starter::initialize_empty(&db).unwrap();
     assert!(x.empty && !x.live_ready);
+    assert_eq!(
+        (x.schema_version, x.offer_revisions, x.fixture_night_holds),
+        (4, 0, 0)
+    );
     assert_eq!(starter::inspect(&db).unwrap(), x);
     assert_eq!(
         (
@@ -62,15 +66,16 @@ fn cli_starts_blank_not_a_demo_store() {
     let x: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(x["empty"], true);
     assert_eq!(x["catalogue_items"], 0);
+    assert_eq!(x["fixture_night_holds"], 0);
     assert_eq!(x["live_ready"], false);
 }
 
 #[test]
-fn fixture_v1_to_v3_preserves_existing_legacy_records() {
+fn fixture_v1_to_v4_preserves_existing_legacy_records() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("legacy.sqlite");
     // Construct V1-compatible fixture using verified legacy schema, then
-    // remove only the empty neutral table and set the prior version.
+    // remove only the later empty tables and set the prior version.
     {
         let mut s = Store::open(&db).unwrap();
         s.set_catalog("fixture", "legacy", 100, "PLN", 1).unwrap();
@@ -78,7 +83,8 @@ fn fixture_v1_to_v3_preserves_existing_legacy_records() {
     {
         let c = rusqlite::Connection::open(&db).unwrap();
         c.execute_batch(
-            "DROP TABLE quote_neutral_ref; DROP TABLE offer_revision; PRAGMA user_version=1;",
+            "DROP TABLE fixture_night_hold; DROP TABLE quote_neutral_ref;
+             DROP TABLE offer_revision; PRAGMA user_version=1;",
         )
         .unwrap();
     }
@@ -88,7 +94,8 @@ fn fixture_v1_to_v3_preserves_existing_legacy_records() {
         assert_eq!(s.catalogue("fixture").unwrap()[0].unit_minor, 100);
     }
     let x = starter::inspect(&db).unwrap();
-    assert_eq!(x.schema_version, 3);
+    assert_eq!(x.schema_version, 4);
+    assert_eq!(x.fixture_night_holds, 0);
     assert_eq!(x.catalogue_items, 1);
     assert_eq!(x.offer_revisions, 0);
     assert!(!x.empty);

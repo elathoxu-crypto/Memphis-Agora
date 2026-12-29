@@ -140,7 +140,7 @@ impl DemoActor {
 }
 
 const APP_ID: i64 = 0x4d41474f;
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 pub struct Store {
     conn: Connection,
 }
@@ -164,8 +164,7 @@ impl Store {
         )?;
         if app_id == 0 && version == 0 && objects == 0 {
             tx.pragma_update(None, "application_id", APP_ID)?;
-            tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
-        } else if app_id != APP_ID || !matches!(version, 1 | 2 | SCHEMA_VERSION) {
+        } else if app_id != APP_ID || !matches!(version, 1 | 2 | 3 | SCHEMA_VERSION) {
             // Avoid touching an existing Memphis/shop or other unrelated database.
             return Err(Error::Conflict("not a compatible Agora fixture database"));
         }
@@ -181,6 +180,17 @@ impl Store {
         // V3 only extends the same quote ledger with an immutable neutral
         // offer reference. Legacy rows remain legacy, never inferred/mapped.
         tx.execute_batch("CREATE TABLE IF NOT EXISTS quote_neutral_ref (tenant TEXT NOT NULL, quote_id TEXT NOT NULL, offer_id TEXT NOT NULL, variant_id TEXT NOT NULL, revision INTEGER NOT NULL, PRIMARY KEY(tenant,quote_id), FOREIGN KEY(tenant,quote_id) REFERENCES quote(tenant,id), FOREIGN KEY(tenant,offer_id,variant_id,revision) REFERENCES offer_revision(merchant,offer_id,variant_id,revision));")?;
+        // V4 adds dates only for explicit synthetic holds. An earlier draft
+        // supplies a quantity but cannot tell us which nights to occupy.
+        if version < 4 {
+            tx.execute_batch(night_holds::SCHEMA)?;
+        } else if !tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='fixture_night_hold')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )? {
+            return Err(Error::Conflict("missing fixture night holds"));
+        }
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         tx.commit()?;
         Ok(Self { conn })
@@ -523,6 +533,7 @@ impl Store {
 
 pub mod availability;
 pub mod extensions;
+pub mod night_holds;
 pub mod starter;
 
 pub mod offers;

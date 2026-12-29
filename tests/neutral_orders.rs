@@ -194,8 +194,10 @@ fn v2_fixture_upgrade_preserves_orders_without_guessing_neutral_refs() {
     }
     {
         let c = rusqlite::Connection::open(&path).unwrap();
-        c.execute_batch("DROP TABLE quote_neutral_ref; PRAGMA user_version=2;")
-            .unwrap();
+        c.execute_batch(
+            "DROP TABLE fixture_night_hold; DROP TABLE quote_neutral_ref; PRAGMA user_version=2;",
+        )
+        .unwrap();
     }
     assert!(starter::inspect(&path).is_err());
     let mut s = Store::open(&path).unwrap();
@@ -203,5 +205,5 @@ fn v2_fixture_upgrade_preserves_orders_without_guessing_neutral_refs() {
     assert!(s.neutral_draft("a", DemoActor::Alice, "O").is_err());
     assert!(s.latest_offer("a", "food", "standard").unwrap().is_some());
     assert!(s.simulate_payment("a", "O", "PAY", 100, "PLN").is_ok());
-    assert_eq!(starter::inspect(&path).unwrap().schema_version, 3);
+    assert_eq!(starter::inspect(&path).unwrap().schema_version, 4);
 }

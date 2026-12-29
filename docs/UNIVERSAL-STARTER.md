@@ -34,7 +34,7 @@ memphis-agora init-empty "$DB"
 memphis-agora inspect-store "$DB"
 ```
 
-Expected: all six counts are 0, `empty=true`, `live_ready=false`. Synthetic `prepare-demo` and `catalogue-demo` are explicit demonstrations, not part of initialization. Never run them on the new application database intended for real work. The managed-app catalogue demo uses only ephemeral in-memory data. The optional example can be tested using `--features dsmx-example`; no domain data are installed by the feature.
+A new store reports seven zero counts, including `fixture_night_holds`, with `empty=true` and `live_ready=false`. Synthetic `prepare-demo` and `catalogue-demo` are explicit demonstrations, not part of initialization. Never run them on the new application database intended for real work. The managed-app catalogue demo uses only ephemeral in-memory data. The optional example can be tested using `--features dsmx-example`; no domain data are installed by the feature.
 
 ## Release order
 
@@ -68,3 +68,13 @@ The same `quote` and `orders` ledger is used for neutral draft orders. An additi
 The [availability module](../src/availability.rs) models one synthetic resource per merchant, offer and variant. Supply its unavailable ranges to `NightCalendar::for_variant`. Each `NightRange` uses Gregorian dates in `YYYY-MM-DD` format and counts calendar nights from arrival (inclusive) to departure (exclusive). A stay from 2028-02-28 to 2028-03-02 spans three nights. Another stay can begin on 2028-03-02. Invalid dates, empty or reversed stays and overlapping fixture ranges are rejected.
 
 `NightCalendar::preview` checks the requested dates against that snapshot and uses the supplied offer revision for exact pricing. A price revision shares the same calendar. The caller supplies all occupancy data. Previews leave the calendar unchanged and create no holds. Schema v3 still stores only the quantity of nights in a quote. Neither the draft nor a Worker v2 `validated_fixture` receipt establishes availability or confirms a booking.
+
+## Durable synthetic night holds (schema v4)
+
+`Store::open` upgrades compatible v1–v3 fixture databases in one transaction. It adds an empty `fixture_night_hold` table and a variant lookup index. Older drafts keep their quoted prices and have no inferred dates. Read-only `inspect-store` requires the current schema and performs no migration.
+
+`Store::hold_fixture_nights` takes the merchant, demo actor, hold ID, draft order ID, arrival and departure. The draft must belong to that actor and quote exactly the requested number of calendar nights. The table references the same tenant and quote in both `orders` and `quote_neutral_ref`. The latter pins pricing to the original offer revision. One merchant, offer and variant share a single resource across all revisions.
+
+The write transaction begins with `BEGIN IMMEDIATE` before checking the draft, replay key and overlapping dates. A checkout and another arrival may share a date. An exact retry returns the prior result, while changing dates or reusing the hold ID or draft for another stay fails. `Store::fixture_night_hold` reads the result after reopening. The pure preview still uses only the snapshot supplied by its caller.
+
+Holds are local test data with no expiry or cancellation in this prototype. The draft stays `quoted`. No customer booking, payment, job or Worker action occurs. Run `cargo test --locked --offline --all-features --test night_holds` for the two-connection race, replay, migration and rollback checks.
