@@ -233,3 +233,42 @@ impl Store {
         latest_revision(&self.conn, merchant, offer, variant)
     }
 }
+
+/// Produce a neutral contract fixture tied to persisted terms. This function
+/// deliberately does not create, confirm, reserve or dispatch a real order.
+pub fn fulfillment_fixture(
+    terms: &OfferTerms,
+    job_id: &str,
+    order_id: &str,
+    quantity: u32,
+) -> Result<crate::fulfillment_v2::Job> {
+    use crate::fulfillment_v2::{Job, Kind, Measure};
+    let p = terms.preview(quantity, terms.unit)?;
+    let kind = match p.fulfillment {
+        Fulfillment::Shipment => Kind::Shipment,
+        Fulfillment::Pickup => Kind::Pickup,
+        Fulfillment::Reservation => Kind::Reservation,
+        Fulfillment::DigitalDelivery => Kind::DigitalDelivery,
+        Fulfillment::CustomPreparation => Kind::CustomPreparation,
+    };
+    let unit = match p.unit {
+        Unit::Item => Measure::Item,
+        Unit::Gram => Measure::Gram,
+        Unit::Night => Measure::Night,
+        Unit::Seat => Measure::Seat,
+    };
+    let j = Job {
+        version: 2,
+        merchant: p.merchant,
+        job_id: job_id.into(),
+        order_id: order_id.into(),
+        offer_id: p.offer_id,
+        variant_id: p.variant_id,
+        offer_revision: p.revision,
+        quantity: p.quantity,
+        unit,
+        kind,
+    };
+    j.validate().map_err(Error::Invalid)?;
+    Ok(j)
+}

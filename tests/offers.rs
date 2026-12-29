@@ -233,3 +233,48 @@ fn merchants_and_variants_have_independent_versions() {
             .is_none()
     );
 }
+
+#[test]
+fn neutral_fulfillment_references_exact_stored_offer() {
+    use memphis_agora::fulfillment_v2::{Kind, Measure, Outcome};
+    let mut s = memphis_agora::Store::in_memory().unwrap();
+    let mut x = offer(
+        Availability::ScheduledCapacity,
+        Unit::Night,
+        Fulfillment::Reservation,
+        8000,
+        1,
+    );
+    s.record_offer_revision(&x).unwrap();
+    x.revision = 2;
+    x.price_minor = 10000;
+    s.record_offer_revision(&x).unwrap();
+    let old = s
+        .offer_revision(&x.merchant, &x.offer_id, &x.variant_id, 1)
+        .unwrap()
+        .unwrap();
+    let j = fulfillment_fixture(&old, "J", "O", 2).unwrap();
+    assert_eq!(
+        (j.offer_revision, j.kind, j.unit),
+        (1, Kind::Reservation, Measure::Night)
+    );
+    assert_eq!(j.quantity, 2);
+    let r = j.clone().validate_fixture().unwrap();
+    assert_eq!(r.outcome, Outcome::ValidatedFixture);
+    assert!(r.matches_fixture(&j));
+    assert!(!r.matches_fixture(&fulfillment_fixture(&x, "J", "O", 2).unwrap()));
+    assert!(s.order(&x.merchant, "O").is_err());
+}
+#[test]
+fn no_invalid_or_unpriced_fixture() {
+    let x = offer(
+        Availability::Stock,
+        Unit::Gram,
+        Fulfillment::Pickup,
+        1200,
+        1000,
+    );
+    assert!(fulfillment_fixture(&x, "J", "O", 1).is_err());
+    assert!(fulfillment_fixture(&x, "bad id", "O", 250).is_err());
+    assert!(fulfillment_fixture(&x, "J", "O", 0).is_err());
+}

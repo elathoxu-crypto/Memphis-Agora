@@ -54,3 +54,7 @@ The `offers` module now describes a fixed revision/variant, measure, price basis
 ## Durable neutral catalogue (schema v2)
 
 The prototype now appends immutable typed offer revisions in the same SQLite application database. Each merchant/offer/variant has its own sequential revisions; an exact replay is accepted, a conflicting or skipped revision is refused. Reopening retains earlier prices and variants. The additive v1 fixture migration retains existing legacy rows and creates an empty neutral catalogue; it does not guess legacy offer semantics, activate a second live order ledger, or migrate real customer data. Read-only inspection refuses incompatible schema versions and now counts `offer_revisions` when assessing emptiness. The old demo order and worker path is explicitly legacy until the neutral order contract is integrated. Four new tests cover durable reopen, conflict/gap, merchant/variant separation, and synthetic v1 compatibility.
+
+## Neutral Worker fixture v2
+
+See [contracts/worker-v2.md](contracts/worker-v2.md). Five independent synthetic offer → Worker validation cases have passed across the two real local binaries. V1 remains supported. No second order ledger or live fulfillment.

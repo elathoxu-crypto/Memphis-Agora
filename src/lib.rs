@@ -509,3 +509,5 @@ pub mod extensions;
 pub mod starter;
 
 pub mod offers;
+
+pub mod fulfillment_v2;
