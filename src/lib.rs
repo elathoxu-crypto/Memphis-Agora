@@ -521,6 +521,7 @@ impl Store {
     }
 }
 
+pub mod availability;
 pub mod extensions;
 pub mod starter;
 

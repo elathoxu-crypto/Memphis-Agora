@@ -62,3 +62,9 @@ See [contracts/worker-v2.md](contracts/worker-v2.md). Five independent synthetic
 ## Neutral draft order (schema v3)
 
 The same `quote` and `orders` ledger is used for neutral draft orders. An additive `quote_neutral_ref` binds the quote to an immutable offer revision via relational references; it is not a second order ledger. The draft stays `quoted` and does not reserve anything, charge money, enqueue a job or mark a result. The old demonstration payment API explicitly refuses neutral drafts. V1/V2 fixture migrations preserve legacy orders and do not infer missing semantics. Tests cover persistent draft/revision pinning, actor and tenant fixture separation, idempotency, legacy collision, and compatibility. The Worker validation fixture can be derived from an existing draft but is not a fulfillment receipt; production remains out of scope.
+
+## Calendar-night availability preview
+
+The [availability module](../src/availability.rs) models one synthetic resource per merchant, offer and variant. Supply its unavailable ranges to `NightCalendar::for_variant`. Each `NightRange` uses Gregorian dates in `YYYY-MM-DD` format and counts calendar nights from arrival (inclusive) to departure (exclusive). A stay from 2028-02-28 to 2028-03-02 spans three nights. Another stay can begin on 2028-03-02. Invalid dates, empty or reversed stays and overlapping fixture ranges are rejected.
+
+`NightCalendar::preview` checks the requested dates against that snapshot and uses the supplied offer revision for exact pricing. A price revision shares the same calendar. The caller supplies all occupancy data. Previews leave the calendar unchanged and create no holds. Schema v3 still stores only the quantity of nights in a quote. Neither the draft nor a Worker v2 `validated_fixture` receipt establishes availability or confirms a booking.
