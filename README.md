@@ -35,3 +35,7 @@ The contract inventory and ordered acceptance gates are in [docs/REWRITE-MATRIX.
 The existing Memphis managed-app planner and execution functions were exercised against both fixed `doctor` and `catalogue-demo` actions in a disposable isolated directory with no provider credentials. Both exited 0; the catalogue output contains invented data only. This is native managed-app execution evidence, not live registration, verified actor forwarding, or production access.
 
 Architecture decision: [Memphis Agora spaces vs. separate merchant applications](docs/AGORA-BOUNDARY.md). The core owns generic room communication when supported; the merchant app does not open a second connection. Matrix is a candidate, not a working integration yet.
+
+## License
+
+This project is licensed under the [Apache License 2.0](LICENSE). Third-party dependencies retain their respective licenses.
